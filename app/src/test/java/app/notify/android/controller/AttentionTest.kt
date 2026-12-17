@@ -1,6 +1,7 @@
 package app.notify.android.controller
 
 import app.notify.android.notifications.Attention
+import app.notify.android.notifications.AttentionEvent
 import app.notify.android.notifications.NotificationState
 import app.notify.android.remote.RemoteStatus
 import org.junit.Assert.*
@@ -42,7 +43,7 @@ class AttentionTest {
         assertFalse(restoredPreferences.enabled)
     }
     @Test fun onlyFreshGenericEventsCanDisplayAndDuplicateEventsAreIgnored() {
-        assertEquals(event["eventID"], Attention.accept(event, now, emptySet()))
+        assertEquals(event["eventID"], Attention.accept(event, now, emptySet())?.id)
         assertNull(Attention.accept(event, now, setOf(event.getValue("eventID"))))
         assertNull(Attention.accept(event + ("request" to "secret"), now, emptySet()))
         assertNull(Attention.accept(event + ("type" to "approve"), now, emptySet()))
@@ -51,5 +52,28 @@ class AttentionTest {
         assertNull(Attention.accept(event, now - 5001, emptySet()))
         assertNull(Attention.accept(event + ("issuedAt" to "NaN"), now, emptySet()))
         assertNull(Attention.accept(event + ("eventID" to "not-a-uuid"), now, emptySet()))
+    }
+
+    @Test fun acceptCarriesOnlyKnownCategoryAndPersonaWords() {
+        val plain = Attention.accept(event, now, emptySet())!!
+        assertEquals("12345678-1234-1234-1234-123456789012", plain.id)
+        assertNull(plain.category); assertNull(plain.persona)
+        val dv = Attention.accept(event + mapOf("category" to "urgent", "persona" to "digital-vinav"), now, emptySet())!!
+        assertEquals("urgent", dv.category); assertEquals("digital-vinav", dv.persona)
+        assertNull(Attention.accept(event + mapOf("category" to "panic"), now, emptySet()))
+        assertNull(Attention.accept(event + mapOf("persona" to "Digital Vinav"), now, emptySet()))
+        assertNull(Attention.accept(event + mapOf("title" to "Digital Vinav"), now, emptySet()))
+        assertNull(Attention.accept(event, now, setOf("12345678-1234-1234-1234-123456789012")))
+    }
+
+    @Test fun titleNamesDigitalVinavAndTheKindOfAsk() {
+        val id = "12345678-1234-1234-1234-123456789012"
+        assertEquals("Digital Vinav needs a decision", Attention.title(AttentionEvent(id, "approval", "digital-vinav")))
+        assertEquals("Digital Vinav: something urgent", Attention.title(AttentionEvent(id, "urgent", "digital-vinav")))
+        assertEquals("Digital Vinav: your digest is ready", Attention.title(AttentionEvent(id, "digest", "digital-vinav")))
+        assertEquals("Digital Vinav has an update", Attention.title(AttentionEvent(id, "info", "digital-vinav")))
+        assertEquals("Your Mac needs attention", Attention.title(AttentionEvent(id, null, null)))
+        assertEquals("Your Mac needs attention", Attention.title(AttentionEvent(id, "approval", null)))
+        assertEquals("Your Mac needs attention", Attention.title(AttentionEvent(id, "urgent", "other-agent")))
     }
 }

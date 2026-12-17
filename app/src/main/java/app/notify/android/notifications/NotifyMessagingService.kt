@@ -22,8 +22,8 @@ class NotifyMessagingService : FirebaseMessagingService() {
         val prefs = settings.prefs
         val seen = prefs.getStringSet("seen", emptySet()).orEmpty()
         val now = System.currentTimeMillis()
-        val id = Attention.accept(message.data, now, seen) ?: return
-        val updated = (seen.toList().takeLast(7) + id).toSet()
+        val event = Attention.accept(message.data, now, seen) ?: return
+        val updated = (seen.toList().takeLast(7) + event.id).toSet()
         if (!prefs.edit().putStringSet("seen", updated).commit()) {
             Log.e("NotifyAlerts", "Could not save notification delivery state. Check phone storage.")
             return
@@ -38,8 +38,8 @@ class NotifyMessagingService : FirebaseMessagingService() {
             .setSmallIcon(R.drawable.ic_notification).setContentTitle("Notify")
             .setContentText("Open Notify to check for updates.").build()
         val notification = Notification.Builder(this, channelID)
-            .setSmallIcon(R.drawable.ic_notification).setContentTitle("Your Mac needs attention")
-            .setContentText("Open Notify to check its current state.").setContentIntent(tap)
+            .setSmallIcon(R.drawable.ic_notification).setContentTitle(Attention.title(event))
+            .setContentText("Open Notify to review.").setContentIntent(tap)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public)
             .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setTimeoutAfter(120000).build()
         try {

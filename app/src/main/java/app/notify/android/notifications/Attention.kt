@@ -30,13 +30,36 @@ data class NotificationState(
     }
 }
 
+data class AttentionEvent(val id: String, val category: String?, val persona: String?)
+
 object Attention {
-    fun accept(data: Map<String, String>, now: Long, seen: Set<String>): String? {
-        if (data.keys != setOf("type", "version", "eventID", "issuedAt") ||
+    private val required = setOf("type", "version", "eventID", "issuedAt")
+    private val optional = setOf("category", "persona")
+    private val categories = setOf("approval", "urgent", "digest", "info")
+    private val persona = Regex("[a-z-]{1,32}")
+    private val eventID = Regex("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
+    private val millis = Regex("[0-9]{13}")
+
+    fun accept(data: Map<String, String>, now: Long, seen: Set<String>): AttentionEvent? {
+        if (!data.keys.containsAll(required) || !(required + optional).containsAll(data.keys) ||
             data["type"] != "attention" || data["version"] != "1") return null
         val id = data["eventID"] ?: return null
-        if (!Regex("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}").matches(id) || id in seen) return null
-        val issued = data["issuedAt"]?.takeIf { Regex("[0-9]{13}").matches(it) }?.toLongOrNull() ?: return null
-        return id.takeIf { issued <= now + 5000 && now - issued < 120000 }
+        if (!eventID.matches(id) || id in seen) return null
+        val issued = data["issuedAt"]?.takeIf { millis.matches(it) }?.toLongOrNull() ?: return null
+        if (issued > now + 5000 || now - issued >= 120000) return null
+        val category = data["category"]
+        if (category != null && category !in categories) return null
+        val who = data["persona"]
+        if (who != null && !persona.matches(who)) return null
+        return AttentionEvent(id, category, who)
+    }
+
+    // Fixed words only. The phone never sees request text over this channel.
+    fun title(event: AttentionEvent): String = when {
+        event.persona != "digital-vinav" -> "Your Mac needs attention"
+        event.category == "approval" -> "Digital Vinav needs a decision"
+        event.category == "urgent" -> "Digital Vinav: something urgent"
+        event.category == "digest" -> "Digital Vinav: your digest is ready"
+        else -> "Digital Vinav has an update"
     }
 }
