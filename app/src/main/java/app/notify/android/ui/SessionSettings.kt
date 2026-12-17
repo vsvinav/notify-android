@@ -1,5 +1,6 @@
 package app.notify.android.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -20,7 +21,8 @@ internal fun sessionRgb(rgb: Int) = Color(0xFF000000L or rgb.toLong())
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun SessionSettings(state: ControllerState, close: () -> Unit, action: (String, Int?, String?) -> Unit) {
+internal fun SessionSettings(state: ControllerState, close: () -> Unit, action: (String, Int?, String?) -> Unit,
+    emergencyStop: () -> Unit) {
     val workspace = state.workspace
     val session = workspace.session
     val settings = session?.sessionActions
@@ -79,5 +81,17 @@ internal fun SessionSettings(state: ControllerState, close: () -> Unit, action: 
         OutlinedButton(onClick = { action("remove_session", null, null) },
             enabled = enabled("remove_session"), modifier = Modifier.heightIn(min = 48.dp)) { Text("Remove from Notify…") }
         Supporting("Disconnected cached row only. Does not stop an owner or delete CLI history or project files. Discovery may bring it back.")
+        emergencyStop(session)?.let { stop ->
+            HorizontalDivider()
+            Text("Emergency stop", style = MaterialTheme.typography.titleMedium)
+            Supporting("Runs the persona’s stop command on the Mac and halts this session’s agent.")
+            val unavailable = workspace.select(workspace.sessionID).unavailable("kill", state.now)
+            unavailable?.let { Supporting(it) }
+            val ready = state.live && !state.busy && unavailable == null
+            OutlinedButton(onClick = emergencyStop, enabled = ready,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                border = BorderStroke(1.dp, if (ready) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.heightIn(min = 48.dp)) { Text(stop.label) }
+        }
     }
 }

@@ -1,7 +1,9 @@
 package app.notify.android.ui
 
 import app.notify.android.controller.ControllerState
+import app.notify.android.controller.Session
 import app.notify.android.controller.WorkspaceState
+import app.notify.android.notifications.Persona
 
 internal enum class ControllerRoute { Pairing, SignIn, Trust, Notifications, Chat, Offline }
 
@@ -10,6 +12,13 @@ internal fun composerAction(workspace: WorkspaceState) = when {
     workspace.agentID.isNotEmpty() -> ComposerAction("queue", "Send")
     workspace.session?.capabilities?.steeringImmediate == true -> ComposerAction("send", "Send")
     else -> ComposerAction("queue", "Queue")
+}
+
+internal data class EmergencyStop(val label: String, val name: String? = null)
+internal fun emergencyStop(session: Session?): EmergencyStop? {
+    if (session?.stoppable != true) return null
+    val name = session.persona?.let(Persona::displayName)
+    return EmergencyStop(listOfNotNull("Emergency stop", name).joinToString(" "), name)
 }
 
 internal fun composerHeightLimit(availableHeightDp: Float, fontScale: Float): Float? {

@@ -33,6 +33,7 @@ data class NotificationState(
 data class AttentionEvent(val id: String, val category: String?, val persona: String?)
 
 object Persona {
+    val slug = Regex("[a-z-]{1,32}")
     fun displayName(slug: String): String =
         slug.split('-').filter { it.isNotEmpty() }.joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
 }
@@ -41,7 +42,6 @@ object Attention {
     private val required = setOf("type", "version", "eventID", "issuedAt")
     private val optional = setOf("category", "persona")
     private val categories = setOf("approval", "urgent", "digest", "info")
-    private val persona = Regex("[a-z-]{1,32}")
     private val eventID = Regex("[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
     private val millis = Regex("[0-9]{13}")
 
@@ -55,7 +55,7 @@ object Attention {
         val category = data["category"]
         if (category != null && category !in categories) return null
         val who = data["persona"]
-        if (who != null && !persona.matches(who)) return null
+        if (who != null && !Persona.slug.matches(who)) return null
         return AttentionEvent(id, category, who)
     }
 

@@ -23,7 +23,8 @@ data class Session(val id: String, val name: String, val project: String, val ag
     val state: String, val connected: Boolean, val ticket: String, val capabilities: Capabilities,
     val runningCount: Int? = null, val idleCount: Int? = null, val dangerousAutoYes: DangerousAutoYes? = null,
     val managementTicket: String? = null, val subagentTypes: List<String> = emptyList(), val subagentModels: List<String> = emptyList(),
-    val color: Int? = null, val sessionActions: SessionActions? = null)
+    val color: Int? = null, val sessionActions: SessionActions? = null, val stoppable: Boolean = false,
+    val persona: String? = null)
 data class SessionColor(val name: String, val rgb: Int)
 data class ResumeAuthority(val epoch: String, val retired: Long)
 data class SessionActions(val ticket: String, val sourceID: String, val group: String, val rgb: Int, val overridden: Boolean,
@@ -56,6 +57,7 @@ data class ControlCommand(val id: String, val sessionID: String, val ticket: Str
     val requiresConfirmation get() = action !in setOf("send", "queue")
     val isManagement get() = action in setOf("create_subagent", "remove_subagent", "stop_idle_subagents")
     val isSessionAction get() = action in sessionActionStatuses
+    val isEmergencyStop get() = action == "kill"
     val sessionActionKey get() = "$sourceID\u0000$action"
     val target get() = Target(sessionID, ticket, agentID)
     val draftTarget get() = DraftTarget(sessionID, agentID)
@@ -142,6 +144,12 @@ data class WorkspaceState(
         if (receivedAt == null || now < receivedAt || now - receivedAt >= 10_000 ||
             snapshot?.connected != true || session?.connected != true || detail == null)
             return "Reconnect and wait for a fresh update for this exact session."
+        if (action == "kill") {
+            // Emergency stop halts the whole session; a selected helper never narrows it.
+            val main = select(sessionID)
+            if (main.delivery?.blocked == true) return main.delivery!!.status
+            return if (main.session?.stoppable == true) null else "Emergency stop is not available for this session."
+        }
         if (delivery?.blocked == true) return delivery!!.status
         val s = session!!
         if (s.agent != "copilot") return "Claude and other providers are read-only here. Use your Mac for controls."
@@ -180,8 +188,9 @@ data class WorkspaceState(
             "", "", enabled, session!!.dangerousAutoYes!!.ticket, session!!.dangerousAutoYes!!.offTicket)
     }
     fun prepare(action: String, now: Long): ControlCommand {
-        require(action in setOf("send", "queue", "interrupt", "stop"))
+        require(action in setOf("send", "queue", "interrupt", "stop", "kill"))
         check(unavailable(action, now) == null) { unavailable(action, now)!! }
+        if (action == "kill") return ControlCommand(UUID.randomUUID().toString(), sessionID!!, session!!.ticket, action, "", "")
         require(action == "stop" || draft.isNotBlank()) { "Write a message for this agent." }
         return ControlCommand(UUID.randomUUID().toString(), sessionID!!, session!!.ticket, action,
             if (action == "stop") "" else draft, agentID, draftRevision = drafts[draftTarget]?.revision)
@@ -221,10 +230,11 @@ data class WorkspaceState(
             }
             return
         }
-        check(target == command.target && unavailable(command.action, now) == null) {
+        val scope = if (command.isEmergencyStop) select(sessionID) else this
+        check(scope.target == command.target && scope.unavailable(command.action, now) == null) {
             "The session, target, or connection changed. Review it again; nothing was sent."
         }
-        check(command.action == "stop" || draft == command.text && drafts[draftTarget]?.revision == command.draftRevision) {
+        check(command.action == "stop" || command.isEmergencyStop || draft == command.text && drafts[draftTarget]?.revision == command.draftRevision) {
             "The message changed. Review it again."
         }
     }

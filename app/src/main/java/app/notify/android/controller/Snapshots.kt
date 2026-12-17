@@ -1,5 +1,6 @@
 package app.notify.android.controller
 
+import app.notify.android.notifications.Persona
 import app.notify.android.remote.*
 import java.net.URI
 import java.time.Instant
@@ -91,7 +92,9 @@ object Snapshots {
                     c.bool("steeringImmediate", false) && immediateControls),
                 s.reportedCount("runningCount"), s.reportedCount("idleCount"), policy, managementTicket, types, models,
                 if (s.has("color")) s.text("color", 7).also { require(it.matches(Regex("#[a-fA-F0-9]{6}"))) }.drop(1).toInt(16) else null,
-                if (s.has("sessionActions")) sessionActions(s.getJSONObject("sessionActions"), sessionControls) else null)
+                if (s.has("sessionActions")) sessionActions(s.getJSONObject("sessionActions"), sessionControls) else null,
+                s.opt("stoppable") == true,
+                (s.opt("persona") as? String)?.takeIf { Persona.slug.matches(it) })
         }
         require(sessions.map { it.id }.distinct().size == sessions.size) { "Ambiguous session identifiers." }
         val detail = if (!value.has("detail") || value.isNull("detail")) null else {

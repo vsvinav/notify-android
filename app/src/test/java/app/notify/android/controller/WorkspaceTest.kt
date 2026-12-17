@@ -10,6 +10,33 @@ class WorkspaceTest {
         return WorkspaceState(sessionID = "s").receive(snapshot, 100).edit("  steer now\n")
     }
 
+    @Test fun emergencyStopTargetsTheWholeSessionOnlyWhenTheRelayReportsItStoppable() {
+        val wire = JSONObject("""{"connected":true,"sessions":[{"id":"s","name":"Build","project":"","agent":"copilot","state":"working","connected":true,"ticket":"t","stoppable":true,"persona":"digital-vinav","capabilities":{"steering":true,"subagentChat":true,"subagentStop":true}}],"detail":{"sessionID":"s","ticket":"t","team":{"agents":[{"id":"child","name":"Helper","status":"running"}]},"activity":[],"controls":[]}}""")
+        val state = WorkspaceState(sessionID = "s").receive(Snapshots.workspace(wire), 100)
+        assertNull(state.unavailable("kill", 101))
+        val kill = state.prepare("kill", 101)
+        assertTrue(kill.requiresConfirmation)
+        val json = kill.json()
+        assertEquals("kill", json.getString("action"))
+        assertEquals("", json.getString("text"))
+        assertEquals("s", json.getString("sessionID"))
+        assertEquals("t", json.getString("ticket"))
+        assertFalse(json.has("agentID"))
+        assertEquals(setOf("id", "sessionID", "ticket", "action", "text"), json.keys().asSequence().toSet())
+        state.validate(kill, 101)
+        val helper = state.select("s", "child")
+        assertNull("Emergency stop is a session control even while a helper is selected", helper.unavailable("kill", 101))
+        assertFalse(helper.prepare("kill", 101).json().has("agentID"))
+        helper.validate(kill, 101)
+        assertEquals("stopped", state.sending(kill).acknowledge(kill, "receipt", "stopped").delivery!!.status)
+        wire.getJSONArray("sessions").getJSONObject(0).put("stoppable", false)
+        val plain = WorkspaceState(sessionID = "s").receive(Snapshots.workspace(wire), 100)
+        assertEquals("Emergency stop is not available for this session.", plain.unavailable("kill", 101))
+        assertThrows(IllegalStateException::class.java) { plain.prepare("kill", 101) }
+        assertThrows(IllegalStateException::class.java) { plain.validate(kill, 101) }
+        assertNotNull(state.unavailable("kill", 10_100))
+    }
+
     @Test fun mainSendUsesExactInstructionWhileExplicitQueueAndHelperRoutingRemainAvailable() {
         val state = immediateWorkspace()
         val send = state.prepare("send", 101)

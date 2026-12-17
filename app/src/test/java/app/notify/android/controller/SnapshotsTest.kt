@@ -312,4 +312,23 @@ class SnapshotsTest {
         assertEquals("Updated 3 h ago", panelAge(0, 3 * 3_600_000L))
         assertEquals("Update time unknown", panelAge(null, 0))
     }
+
+    @Test fun emergencyStopAvailabilityIsOnlyTakenFromAStrictBooleanWithOptionalPersona() {
+        val wire = JSONObject("""{"connected":true,"sessions":[{"id":"s","name":"Build","project":"","agent":"copilot","state":"working","connected":true,"ticket":"t","capabilities":{"steering":true,"subagentChat":true,"subagentStop":true}}]}""")
+        val session = wire.getJSONArray("sessions").getJSONObject(0)
+        fun parsed() = Snapshots.workspace(wire).sessions.single()
+        assertFalse(parsed().stoppable)
+        assertNull(parsed().persona)
+        session.put("stoppable", true).put("persona", "digital-vinav")
+        assertTrue(parsed().stoppable)
+        assertEquals("digital-vinav", parsed().persona)
+        for (bad in listOf("true", 1, JSONObject.NULL, false)) {
+            session.put("stoppable", bad)
+            assertFalse("stoppable=$bad", parsed().stoppable)
+        }
+        for (bad in listOf("Digital Vinav", "", 7, JSONObject.NULL)) {
+            session.put("persona", bad)
+            assertNull("persona=$bad", parsed().persona)
+        }
+    }
 }

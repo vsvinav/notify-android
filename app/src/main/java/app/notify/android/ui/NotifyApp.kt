@@ -205,7 +205,15 @@ fun NotifyApp(controller: ControllerViewModel, activity: Activity) {
                 review.preview.feedback?.let { Evidence("Denial feedback", it) }
             }
         }
-        state.controlReview?.let { command ->
+        state.controlReview?.takeIf { it.isEmergencyStop }?.let { command ->
+            val name = emergencyStop(state.workspace.session)?.name
+            Confirmation(if (name != null) "Stop $name?" else "Stop this session?",
+                controller::cancelReview, controller::confirmControl, state.live && !state.busy,
+                confirmLabel = "Stop", destructive = true) {
+                Text("This runs its stop command on the Mac. It will not restart on its own.")
+            }
+        }
+        state.controlReview?.takeIf { !it.isEmergencyStop }?.let { command ->
             Confirmation(when (command.action) {
                 "dangerous_auto_yes" -> "Enable Dangerous Auto-yes?"
                 "remove_subagent" -> "Remove this ended helper?"
@@ -454,7 +462,7 @@ internal fun Sessions(state: ControllerState, controller: ControllerViewModel,
     }
     if (sessionSettings) {
         BackHandler { sessionSettings = false }
-        SessionSettings(state, { sessionSettings = false }, controller::prepareSessionAction)
+        SessionSettings(state, { sessionSettings = false }, controller::prepareSessionAction) { controller.prepareControl("kill") }
         return
     }
     BackHandler(pane != SessionPane.Chat) { pane = SessionPane.Chat }
@@ -742,11 +750,13 @@ private fun Conversation(state: ControllerState, position: FeedPosition, tools: 
     Page { TextButton(onClick = close) { Text("Back to Settings") }; Heading("Third-party notices"); SelectionContainer { Text(text) } }
 }
 @Composable internal fun Confirmation(title: String, cancel: () -> Unit, confirm: () -> Unit, enabled: Boolean,
-    confirmLabel: String = "Confirm",
+    confirmLabel: String = "Confirm", destructive: Boolean = false,
     content: @Composable ColumnScope.() -> Unit) {
     AlertDialog(onDismissRequest = cancel, title = { Text(title) },
         text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp), content = content) },
         dismissButton = { TextButton(onClick = cancel) { Text("Cancel") } },
-        confirmButton = { TextButton(onClick = confirm, enabled = enabled) { Text(confirmLabel) } })
+        confirmButton = { TextButton(onClick = confirm, enabled = enabled,
+            colors = if (destructive) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                else ButtonDefaults.textButtonColors()) { Text(confirmLabel) } })
 }

@@ -111,4 +111,13 @@ class ControllerPresentationTest {
         assertEquals("Waiting for Mac", connectionLabel(pending))
         assertEquals("Awaiting Mac approval", connectionLabel(pending.copy(workspace = WorkspaceState())))
     }
+
+    @Test fun emergencyStopIsOfferedOnlyForStoppableSessionsAndNamesThePersona() {
+        assertNull(emergencyStop(null))
+        assertNull(emergencyStop(session))
+        assertNull(emergencyStop(session.copy(persona = "digital-vinav")))
+        assertEquals(EmergencyStop("Emergency stop"), emergencyStop(session.copy(stoppable = true)))
+        assertEquals(EmergencyStop("Emergency stop Digital Vinav", "Digital Vinav"),
+            emergencyStop(session.copy(stoppable = true, persona = "digital-vinav")))
+    }
 }
