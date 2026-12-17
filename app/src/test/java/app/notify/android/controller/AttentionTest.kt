@@ -3,6 +3,7 @@ package app.notify.android.controller
 import app.notify.android.notifications.Attention
 import app.notify.android.notifications.AttentionEvent
 import app.notify.android.notifications.NotificationState
+import app.notify.android.notifications.Persona
 import app.notify.android.remote.RemoteStatus
 import org.junit.Assert.*
 import org.junit.Test
@@ -66,14 +67,20 @@ class AttentionTest {
         assertNull(Attention.accept(event, now, setOf("12345678-1234-1234-1234-123456789012")))
     }
 
-    @Test fun titleNamesDigitalVinavAndTheKindOfAsk() {
+    @Test fun displayNameCapitalisesEachSlugWord() {
+        assertEquals("Digital Vinav", Persona.displayName("digital-vinav"))
+        assertEquals("Ops Bot", Persona.displayName("ops-bot"))
+        assertEquals("Helper", Persona.displayName("helper"))
+    }
+
+    @Test fun titleNamesThePersonaAndTheKindOfAsk() {
         val id = "12345678-1234-1234-1234-123456789012"
         assertEquals("Digital Vinav needs a decision", Attention.title(AttentionEvent(id, "approval", "digital-vinav")))
         assertEquals("Digital Vinav: something urgent", Attention.title(AttentionEvent(id, "urgent", "digital-vinav")))
-        assertEquals("Digital Vinav: your digest is ready", Attention.title(AttentionEvent(id, "digest", "digital-vinav")))
-        assertEquals("Digital Vinav has an update", Attention.title(AttentionEvent(id, "info", "digital-vinav")))
+        assertEquals("Ops Bot: your digest is ready", Attention.title(AttentionEvent(id, "digest", "ops-bot")))
+        assertEquals("Ops Bot has an update", Attention.title(AttentionEvent(id, "info", "ops-bot")))
+        assertEquals("Ops Bot has an update", Attention.title(AttentionEvent(id, null, "ops-bot")))
         assertEquals("Your Mac needs attention", Attention.title(AttentionEvent(id, null, null)))
         assertEquals("Your Mac needs attention", Attention.title(AttentionEvent(id, "approval", null)))
-        assertEquals("Your Mac needs attention", Attention.title(AttentionEvent(id, "urgent", "other-agent")))
     }
 }

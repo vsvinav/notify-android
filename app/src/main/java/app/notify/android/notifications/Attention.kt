@@ -32,6 +32,11 @@ data class NotificationState(
 
 data class AttentionEvent(val id: String, val category: String?, val persona: String?)
 
+object Persona {
+    fun displayName(slug: String): String =
+        slug.split('-').filter { it.isNotEmpty() }.joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+}
+
 object Attention {
     private val required = setOf("type", "version", "eventID", "issuedAt")
     private val optional = setOf("category", "persona")
@@ -55,11 +60,13 @@ object Attention {
     }
 
     // Fixed words only. The phone never sees request text over this channel.
-    fun title(event: AttentionEvent): String = when {
-        event.persona != "digital-vinav" -> "Your Mac needs attention"
-        event.category == "approval" -> "Digital Vinav needs a decision"
-        event.category == "urgent" -> "Digital Vinav: something urgent"
-        event.category == "digest" -> "Digital Vinav: your digest is ready"
-        else -> "Digital Vinav has an update"
+    fun title(event: AttentionEvent): String {
+        val name = event.persona?.let(Persona::displayName) ?: return "Your Mac needs attention"
+        return when (event.category) {
+            "approval" -> "$name needs a decision"
+            "urgent" -> "$name: something urgent"
+            "digest" -> "$name: your digest is ready"
+            else -> "$name has an update"
+        }
     }
 }
