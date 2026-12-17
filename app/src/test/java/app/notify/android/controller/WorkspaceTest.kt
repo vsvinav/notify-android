@@ -28,6 +28,10 @@ class WorkspaceTest {
         assertNull("Emergency stop is a session control even while a helper is selected", helper.unavailable("kill", 101))
         assertFalse(helper.prepare("kill", 101).json().has("agentID"))
         helper.validate(kill, 101)
+        val reviewing = ControllerState(now = 101, workspace = helper, controlReview = helper.prepare("kill", 101))
+        val polled = reviewing.receiveWorkspace(Snapshots.workspace(wire), 2101)
+        assertEquals("A workspace poll must not dismiss the stop dialog while a helper is selected",
+            reviewing.controlReview, polled.controlReview)
         assertEquals("stopped", state.sending(kill).acknowledge(kill, "receipt", "stopped").delivery!!.status)
         wire.getJSONArray("sessions").getJSONObject(0).put("stoppable", false)
         val plain = WorkspaceState(sessionID = "s").receive(Snapshots.workspace(wire), 100)

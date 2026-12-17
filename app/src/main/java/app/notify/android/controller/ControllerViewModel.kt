@@ -137,7 +137,7 @@ data class ControllerState(
             if (it.isPolicy) updated.sessionID == it.sessionID && updated.session?.ticket == it.ticket &&
                 it.agentID.isEmpty() && updated.select(updated.sessionID).policyUnavailable(receivedAt, it.enabled == true) == null &&
                 updated.session?.dangerousAutoYes?.ticket == it.policyTicket
-            else if (it.isManagement || it.isSessionAction) runCatching { updated.validate(it, receivedAt) }.isSuccess
+            else if (it.isManagement || it.isSessionAction || it.isEmergencyStop) runCatching { updated.validate(it, receivedAt) }.isSuccess
             else updated.target == it.target && updated.unavailable(it.action, receivedAt) == null
         })
     }
