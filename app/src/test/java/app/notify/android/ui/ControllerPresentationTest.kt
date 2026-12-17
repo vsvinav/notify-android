@@ -2,7 +2,7 @@ package app.notify.android.ui
 
 import app.notify.android.controller.*
 import app.notify.android.notifications.NotificationState
-import app.notify.android.remote.RemoteStatus
+import app.notify.android.remote.*
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -110,6 +110,20 @@ class ControllerPresentationTest {
         val pending = state.retireConnection().copy(status = RemoteStatus("pending", ""))
         assertEquals("Waiting for Mac", connectionLabel(pending))
         assertEquals("Awaiting Mac approval", connectionLabel(pending.copy(workspace = WorkspaceState())))
+    }
+
+    @Test fun briefingsNeverCountAsNeedingYou() {
+        val digest = RemoteRequest("t1", "s", "Build", Prompt("r1", "question", "Weekly digest",
+            questions = listOf(Question("q", "Read?", false, false, listOf(QuestionOption("Done"))))), category = "digest")
+        val quiet = connected().receiveRequests(RequestSnapshot(true, listOf(digest)), 100)
+        assertTrue(decisionCards(quiet, null).isEmpty())
+        assertEquals(1, quiet.inbox.briefingCards.size)
+        assertEquals(SessionGroup.Monitoring, sessionGroup(quiet, session))
+        assertEquals(AgentPresence.Working, sessionPresentation(quiet, session).presence)
+        val loud = quiet.receiveRequests(RequestSnapshot(true, listOf(digest, digest.copy(ticket = "t2", category = "urgent"))), 101)
+        assertEquals(listOf("t2"), decisionCards(loud, null).map { it.request.ticket })
+        assertEquals(SessionGroup.NeedsYou, sessionGroup(loud, session))
+        assertEquals(AgentPresence.Waiting, sessionPresentation(loud, session).presence)
     }
 
     @Test fun emergencyStopIsOfferedOnlyForStoppableSessionsAndNamesThePersona() {

@@ -8,14 +8,14 @@ internal enum class SessionGroup(val title: String) {
 }
 
 internal fun decisionCards(state: ControllerState, sessionID: String?): List<RequestCard> =
-    state.inbox.visibleCards.filter { sessionID == null || it.request.sessionID == sessionID }
+    state.inbox.reviewCards.filter { sessionID == null || it.request.sessionID == sessionID }
 
 internal fun sessionGroup(state: ControllerState, session: Session): SessionGroup = when {
     session.sessionActions?.group == "saved" -> SessionGroup.Saved
     session.sessionActions?.group == "needs_you" -> SessionGroup.NeedsYou
     session.sessionActions?.group == "monitoring" -> SessionGroup.Monitoring
     session.sessionActions?.group == "not_connected" -> SessionGroup.NotConnected
-    session.state == "waiting" || state.inbox.visibleCards.any { it.request.sessionID == session.id } -> SessionGroup.NeedsYou
+    session.state == "waiting" || state.inbox.reviewCards.any { it.request.sessionID == session.id } -> SessionGroup.NeedsYou
     !session.connected -> SessionGroup.NotConnected
     else -> SessionGroup.Monitoring
 }
@@ -50,7 +50,7 @@ internal fun sessionPresentation(state: ControllerState, session: Session?): Age
     val presence = when {
         session == null -> AgentPresence.Unknown
         !session.connected -> AgentPresence.Disconnected
-        state.inbox.visibleCards.any { it.request.sessionID == session.id } -> AgentPresence.Waiting
+        state.inbox.reviewCards.any { it.request.sessionID == session.id } -> AgentPresence.Waiting
         else -> when (session.state) {
             "working" -> AgentPresence.Working
             "waiting" -> AgentPresence.Waiting

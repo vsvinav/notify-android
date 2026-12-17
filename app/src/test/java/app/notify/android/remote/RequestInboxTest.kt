@@ -96,4 +96,23 @@ class RequestInboxTest {
             inbox(fixed).edit("ticket-1", "choice", AnswerDraft(custom = "unoffered"))
         }
     }
+
+    @Test fun onlyDigestAndInfoCategoriesAreBriefings() {
+        assertFalse(isBriefing(request))
+        assertFalse(isBriefing(request.copy(category = "urgent")))
+        assertTrue(isBriefing(request.copy(category = "digest")))
+        assertTrue(isBriefing(request.copy(category = "info")))
+    }
+
+    @Test fun reviewAndBriefingCardsPartitionTheVisibleInbox() {
+        val digest = request.copy(ticket = "ticket-2", category = "digest")
+        val info = request.copy(ticket = "ticket-3", category = "info")
+        val current = inbox(request, digest, info)
+        assertEquals(listOf("ticket-1"), current.reviewCards.map { it.request.ticket })
+        assertEquals(listOf("ticket-2", "ticket-3"), current.briefingCards.map { it.request.ticket })
+        val prepared = current.prepare("ticket-2", ReplyDecision.Deny, 200)
+        val acknowledged = prepared.inbox.acknowledge(1, prepared.command.id)
+        assertEquals(listOf("ticket-3"), acknowledged.briefingCards.map { it.request.ticket })
+        assertEquals(1, acknowledged.reviewCards.size)
+    }
 }

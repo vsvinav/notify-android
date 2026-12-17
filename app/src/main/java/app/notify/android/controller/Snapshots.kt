@@ -39,7 +39,8 @@ object Snapshots {
                     questions, permissions, p.bool("supportsFeedback", false)),
                 item.optionalText("agent", 256), item.optionalText("project", 2048),
                 item.objects("fields", 256).map { ContextField(it.text("label"), it.text("value"),
-                    it.optionalText("presentation", 32), it.optionalText("target", 2048)) }, item.bool("sending", false))
+                    it.optionalText("presentation", 32), it.optionalText("target", 2048)) }, item.bool("sending", false),
+                item.optionalText("category", 32).takeIf { it in setOf("approval", "urgent", "digest", "info") } ?: "approval")
         }
         require(requests.map { it.ticket }.distinct().size == requests.size) { "Ambiguous request tickets." }
         return RequestSnapshot(value.bool("connected"), requests, attention(value.opt("attention") as? JSONObject))

@@ -36,9 +36,11 @@ data class RemoteRequest(
     val project: String = "",
     val fields: List<ContextField> = emptyList(),
     val sending: Boolean = false,
+    val category: String = "approval",
 ) {
     val identity get() = RequestIdentity(sessionID, prompt.id, ticket)
 }
+fun isBriefing(request: RemoteRequest) = request.category in setOf("digest", "info")
 data class AnswerDraft(val selected: Set<String> = emptySet(), val custom: String = "")
 
 sealed interface ReplyDecision {

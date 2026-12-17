@@ -202,6 +202,16 @@ class SnapshotsTest {
         requests.put(requests.getJSONObject(0))
         assertThrows(IllegalArgumentException::class.java) { Snapshots.requests(value) }
     }
+    @Test fun requestCategoryParsesKnownValuesAndFallsBackToApproval() {
+        fun category(raw: String?): String {
+            val value = JSONObject(wire)
+            raw?.let { value.getJSONArray("requests").getJSONObject(0).put("category", it) }
+            return Snapshots.requests(value).requests.single().category
+        }
+        for (known in listOf("approval", "urgent", "digest", "info")) assertEquals(known, category(known))
+        assertEquals("approval", category(null))
+        assertEquals("approval", category("newsletter"))
+    }
     @Test fun staleReadDisablesNewRepliesWithoutLosingAnInflightAcknowledgment() {
         val snapshot = Snapshots.requests(JSONObject(wire))
         val prepared = RequestInbox().receive(0, true, snapshot.requests, 100).prepare("t", ReplyDecision.Deny, 101)

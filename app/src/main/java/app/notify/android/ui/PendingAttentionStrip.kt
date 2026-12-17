@@ -18,6 +18,7 @@ internal fun PendingAttentionStrip(state: ControllerState, open: () -> Unit, bro
     modifier: Modifier = Modifier) {
     val attention = state.visibleAttention
     val current = attention.current ?: return
+    if (state.inbox.briefingCards.any { current.matches(it.request) }) return
     val card = state.attentionCard
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxWidth()) {
         Column(Modifier.verticalScroll(rememberScrollState())) {

@@ -14,8 +14,8 @@ android {
         applicationId = "app.notify.android"
         minSdk = 28
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.3.9"
+        versionCode = 13
+        versionName = "0.3.10"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
         ndk {
             abiFilters += "arm64-v8a"

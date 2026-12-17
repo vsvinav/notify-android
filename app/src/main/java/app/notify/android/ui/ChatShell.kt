@@ -30,7 +30,7 @@ import app.notify.android.controller.Session
 import app.notify.android.controller.filterSessions
 import kotlinx.coroutines.launch
 
-internal enum class Destination { Chat, Requests, Dashboard, Settings }
+internal enum class Destination { Chat, Requests, Briefings, Dashboard, Settings }
 internal enum class SettingsSection(val title: String) {
     Overview("Settings"), Connection("Connection"), Notifications("Notifications"),
     Pairing("Account & pairing"), Diagnostics("Connection diagnostics")
@@ -139,14 +139,17 @@ private fun SessionDrawer(
         if (state.decisionFocus > 0) { search = ""; provider = null; needsAttention = false }
     }
     val sessions = state.workspace.snapshot?.sessions.orEmpty()
-    val filtered = remember(sessions, search, provider, needsAttention, state.inbox.visibleCards) {
+    val filtered = remember(sessions, search, provider, needsAttention, state.inbox.reviewCards) {
         filterSessions(sessions, search, provider, false)
             .filter { !needsAttention || sessionGroup(state, it) == SessionGroup.NeedsYou }
     }
     val groups = filtered.groupBy { sessionGroup(state, it) }
     val browseControls: @Composable () -> Unit = {
-        NavigationDrawerItem(label = { Text("Needs you") }, badge = { Text("${state.inbox.visibleCards.size}") },
+        NavigationDrawerItem(label = { Text("Needs you") }, badge = { Text("${state.inbox.reviewCards.size}") },
             selected = destination == Destination.Requests, onClick = { navigate(Destination.Requests) })
+        val briefings = state.inbox.briefingCards.size
+        NavigationDrawerItem(label = { Text("Briefings") }, badge = { if (briefings > 0) Badge { Text("$briefings") } },
+            selected = destination == Destination.Briefings, onClick = { navigate(Destination.Briefings) })
         if (state.dashboardEnabled && state.panel.available) {
             val badge = state.panel.feed?.tabs?.sumOf { it.badge ?: 0 } ?: 0
             NavigationDrawerItem(label = { Text("Dashboard") }, badge = { if (badge > 0) Text("$badge") },
@@ -173,7 +176,7 @@ private fun SessionDrawer(
     }
     val sessionRow: @Composable (Session) -> Unit = { session ->
         SessionDrawerRow(session, sessionPresentation(state, session), state.workspace.sessionID == session.id,
-            state.inbox.visibleCards.count { it.request.sessionID == session.id }) { select(session.id) }
+            state.inbox.reviewCards.count { it.request.sessionID == session.id }) { select(session.id) }
     }
     // The sheet consumes system bars; imePadding subtracts only the remaining keyboard inset.
     BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {

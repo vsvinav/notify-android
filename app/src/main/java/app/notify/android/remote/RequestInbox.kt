@@ -11,6 +11,8 @@ data class RequestInbox(
     private val deliveries: Map<RequestIdentity, Delivery> = emptyMap(),
 ) {
     val visibleCards get() = cards.filter { it.delivery != Delivery.Acknowledged }
+    val reviewCards get() = visibleCards.filterNot { isBriefing(it.request) }
+    val briefingCards get() = visibleCards.filter { isBriefing(it.request) }
 
     fun beginConnection() = copy(
         generation = generation + 1, connected = false, cards = emptyList(),

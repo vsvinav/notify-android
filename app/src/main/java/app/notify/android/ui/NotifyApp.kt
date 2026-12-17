@@ -128,6 +128,7 @@ fun NotifyApp(controller: ControllerViewModel, activity: Activity) {
             route == ControllerRoute.SignIn -> "Sign in"
             route == ControllerRoute.Trust -> "Mac approval"
             destination == Destination.Requests -> "Needs you"
+            destination == Destination.Briefings -> "Briefings"
             destination == Destination.Dashboard -> state.panel.feed?.title ?: "Dashboard"
             else -> state.workspace.session?.name ?: if (state.workspace.sessionID == null) "Notify" else "Session unavailable"
         }
@@ -181,6 +182,7 @@ fun NotifyApp(controller: ControllerViewModel, activity: Activity) {
                     route == ControllerRoute.SignIn -> SignIn(state, controller, activity)
                     route == ControllerRoute.Trust -> ConnectionSetup(state, controller)
                     destination == Destination.Requests -> Inbox(state, controller, feedback)
+                    destination == Destination.Briefings -> Inbox(state, controller, feedback, briefings = true)
                     destination == Destination.Dashboard -> Dashboard(state, controller)
                     else -> Sessions(state, controller, positions, feedback, openSessions)
                 }
@@ -321,8 +323,8 @@ private fun ConnectionSetup(state: ControllerState, controller: ControllerViewMo
 
 @Composable
 private fun Inbox(state: ControllerState, controller: ControllerViewModel, feedback: MutableMap<RemoteRequest, String>,
-    sessionID: String? = null) {
-    val cards = decisionCards(state, sessionID)
+    sessionID: String? = null, briefings: Boolean = false) {
+    val cards = if (briefings) state.inbox.briefingCards else decisionCards(state, sessionID)
     val card = cards.singleOrNull { it.request.ticket == state.inbox.selectedTicket } ?: cards.firstOrNull()
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val headerHeight = maxHeight * .35f
@@ -333,7 +335,7 @@ private fun Inbox(state: ControllerState, controller: ControllerViewModel, feedb
                 Supporting("${state.status.message} Replies are disabled until a fresh Mac update.")
                 OutlinedButton(onClick = controller::retry, enabled = !state.busy) { Text("Retry connection") }
             }
-            if (cards.size > 1) Picker("Review request", cards.map { it.request.ticket to "${it.request.sessionName} · ${it.request.prompt.title}" },
+            if (cards.size > 1) Picker(if (briefings) "Briefing" else "Review request", cards.map { it.request.ticket to "${it.request.sessionName} · ${it.request.prompt.title}" },
                 card?.request?.ticket ?: "", controller::selectRequest)
             if (state.live && state.visibleAttention.handover && card != null &&
                 state.visibleAttention.projection?.current?.matches(card.request) == true) {
@@ -343,7 +345,8 @@ private fun Inbox(state: ControllerState, controller: ControllerViewModel, feedb
             }
         }
         if (card == null) {
-            Text(if (state.live) if (sessionID == null) "No waiting requests reported by your Mac."
+            Text(if (state.live) if (briefings) "Nothing to read. Digests and notes from your sessions land here."
+                else if (sessionID == null) "No waiting requests reported by your Mac."
                 else "No waiting decisions for this session. Other sessions’ requests are in the sessions menu."
                 else "Waiting for a fresh request snapshot.",
                 Modifier.padding(20.dp), style = MaterialTheme.typography.bodyLarge)
