@@ -49,6 +49,16 @@ class CanonicalAttentionTest {
         assertEquals(opened.decisionFocus + 1, opened.openAttention().decisionFocus)
     }
 
+    @Test fun digestAttentionOpensBriefingsWithoutDecisionFocus() {
+        val digest = RemoteRequest("t3", "s3", "Meadow", Prompt("r3", "info", "Morning digest"), category = "digest")
+        val state = controller().receiveRequests(RequestSnapshot(true, listOf(first, digest), projection(digest, 2)), 101)
+        val opened = state.openAttention()
+        assertEquals(state.briefingFocus + 1, opened.briefingFocus)
+        assertEquals(state.decisionFocus, opened.decisionFocus)
+        assertEquals(state.inbox.selectedTicket, opened.inbox.selectedTicket)
+        assertEquals(state.workspace.sessionID, opened.workspace.sessionID)
+    }
+
     @Test fun pendingAndAckNeverInventCanonicalAdvancement() {
         val state = controller()
         val prepared = state.inbox.prepare("t2", ReplyDecision.Deny, 101)

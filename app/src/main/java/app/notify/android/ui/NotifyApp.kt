@@ -99,6 +99,7 @@ fun NotifyApp(controller: ControllerViewModel, activity: Activity) {
     val dashboardShown = destination == Destination.Dashboard && state.dashboardEnabled && state.panel.available &&
         route == ControllerRoute.Chat && state.notices == null
     LaunchedEffect(dashboardShown) { controller.dashboardVisible(dashboardShown) }
+    LaunchedEffect(state.briefingFocus) { if (state.briefingFocus > 0) destination = Destination.Briefings }
     LaunchedEffect(state.dashboardEnabled, state.panel.available) {
         if ((!state.dashboardEnabled || !state.panel.available) && destination == Destination.Dashboard) destination = Destination.Requests
     }
@@ -456,7 +457,7 @@ internal fun Sessions(state: ControllerState, controller: ControllerViewModel,
     var pane by rememberSaveable(workspace.sessionID) { mutableStateOf(SessionPane.Chat) }
     var sessionSettings by rememberSaveable(workspace.sessionID) { mutableStateOf(false) }
     LaunchedEffect(state.decisionFocus) {
-        if (state.decisionFocus > 0 && state.inbox.visibleCards.any {
+        if (state.decisionFocus > 0 && state.inbox.reviewCards.any {
             it.request.ticket == state.inbox.selectedTicket && it.request.sessionID == workspace.sessionID
         }) {
             pane = SessionPane.Decision

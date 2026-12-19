@@ -63,6 +63,7 @@ data class ControllerState(
     val attention: AttentionState = AttentionState(),
     val attentionOwner: Relationship? = null,
     val decisionFocus: Long = 0,
+    val briefingFocus: Long = 0,
 ) {
     val deviceAccess get() = remembered.committed?.takeIf {
         it.relationship == relationship && it.expiresAt > System.currentTimeMillis() &&
@@ -81,9 +82,11 @@ data class ControllerState(
     }
     fun openAttention(): ControllerState {
         val card = attentionCard ?: return this
-        return selectDecision(card.request.ticket).copy(workspace = workspace.select(card.request.sessionID),
-            decisionFocus = decisionFocus + 1, offlineReader = false, notices = null, notificationSetupOpen = false,
+        val cleared = copy(offlineReader = false, notices = null, notificationSetupOpen = false,
             controlReview = null, panel = panel.copy(confirm = null))
+        if (isBriefing(card.request)) return cleared.copy(briefingFocus = briefingFocus + 1)
+        return cleared.selectDecision(card.request.ticket).copy(workspace = workspace.select(card.request.sessionID),
+            decisionFocus = decisionFocus + 1)
     }
     fun selectDecision(ticket: String): ControllerState {
         val selected = inbox.select(ticket)
